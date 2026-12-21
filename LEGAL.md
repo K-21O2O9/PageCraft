@@ -21,7 +21,9 @@ The proprietary LICENSE applies only to original materials the relevant rights h
 
 The repository README describes PageCraft as a browser-side application. The reviewed index.html loads application libraries, styles, and fonts from public CDNs. Those services and the hosting provider may receive ordinary connection information such as IP address, browser/device details, request time, and requested resources under their own terms.
 
-This source review did not identify an application-specific document-upload endpoint or account backend in the PageCraft HTML. That observation is limited to the reviewed file and is not a promise about browser extensions, hosting logs, future versions, or third-party services. Users should retain local copies and avoid processing sensitive documents unless they accept those risks.
+The reviewed source also sends an ecosystem-presence heartbeat to a Supabase project. While the page is visible, it sends a generated session identifier and the app identifier "pagecraft" approximately every 25 seconds. The session identifier is stored in localStorage. The JSON body of this heartbeat does not include PDF bytes. The editor separately uses browser IndexedDB (database PageCraftDB) for session autosave, including PDF document data; this is browser-profile storage and may persist until cleared through the app or browser controls.
+
+No PDF-document upload was identified in the reviewed heartbeat request. This is a source-level observation, not a guarantee about browser extensions, hosting/provider logs, future versions, or other network activity. Users should retain independent copies and avoid processing sensitive documents unless they accept the risks of local browser storage and third-party service connections.
 
 ## 3. Third-party software and assets
 
