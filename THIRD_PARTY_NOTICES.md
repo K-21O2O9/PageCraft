@@ -20,7 +20,7 @@ This inventory was prepared from the current repository index.html on 21 Decembe
 - Font Awesome has separate licence terms for code, icon artwork, and font files. Do not treat these as interchangeable.
 - Tailwind is loaded from an unpinned CDN endpoint. The versioned upstream link is a licence reference, not proof that the CDN served that exact version on every page load.
 - Google Fonts family-specific OFL notices apply to the font software. The font licence does not grant rights to unrelated project code, logos, or brand assets.
-- The downloadjs 1.4.7 package metadata declares MIT. A separate LICENSE file was not available at the checked package path; verify the package archive and preserve its attribution before bundling or redistributing it.
+- The downloadjs 1.4.7 package metadata declares MIT, but the fetched JavaScript header identifies itself as v4.2. A separate LICENSE file was not available at the checked package path, so the package-version/source provenance is not fully reconciled. Verify the exact delivered asset and preserve its attribution before bundling or redistributing it.
 - The source review does not clear every image, icon, template, document sample, font binary, or user-supplied asset, and does not inspect all transitive dependencies.
 - Before producing an offline/self-contained bundle, record exact dependency versions and include all corresponding licence and attribution files.
 
