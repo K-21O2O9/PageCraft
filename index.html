@@ -1528,7 +1528,12 @@
         const sW = Math.round(dim.width * AppState.scale), sH = Math.round(dim.height * AppState.scale);
         const fc = new fabric.Canvas(cEl, { width: sW, height: sH, selection: false, enableRetinaScaling: false });
         fc.baseWidth = dim.width; fc.baseHeight = dim.height; fc.setZoom(AppState.scale); AppState.fabricInstances[pageNum] = fc;
-        const toggleDel = () => document.getElementById('btn-delete-selected').classList.toggle('hidden', !fc.getActiveObjects().length);
+        const toggleDel = () => {
+          const active = fc.getActiveObjects();
+          document.getElementById('btn-delete-selected').classList.toggle('hidden', !active.length);
+          const textObject = active.find(obj => obj.type === 'textbox' || obj.type === 'i-text');
+          if (textObject) document.getElementById('prop-font-size').value = String(Math.min(30, Math.max(2, Math.round(Number(textObject.fontSize) || 12))));
+        };
         fc.on('selection:created', toggleDel); fc.on('selection:updated', toggleDel); fc.on('selection:cleared', toggleDel);
         fc.on('object:added', () => { if (!AppState.isApplyingHistory && !fc.isRendering) HistoryManager.saveState(); });
         fc.on('mouse:down', () => { AppState.currentPage = pageNum; document.getElementById('bottom-page-num').textContent = pageNum; });
