@@ -298,6 +298,11 @@
               <div class="flex items-center space-x-2"><i class="fa-solid fa-droplet text-[10px] text-rose-500/70 w-3 text-center"></i><input type="range" id="prop-opacity" min="0.1" max="1.0" step="0.05" value="1.0" class="w-full accent-rose-600 cursor-pointer"></div>
             </div>
           </div>
+          <div class="pt-3 border-t border-neutral-800 space-y-1.5">
+            <label for="prop-font-size" class="flex items-center justify-between text-[11px] font-semibold text-neutral-300"><span>Text Font Size</span><span class="text-neutral-500 font-normal">Microsoft Word scale · pt</span></label>
+            <div class="flex items-center gap-2"><input type="number" id="prop-font-size" min="2" max="30" step="1" value="12" inputmode="numeric" aria-label="Text font size in points" class="w-20 rounded-lg bg-neutral-950 border border-neutral-700 px-2.5 py-2 text-sm text-white focus:border-rose-500 focus:outline-none"><span class="text-[11px] text-neutral-500">2–30 pt</span></div>
+            <p class="text-[10px] text-neutral-500">Resizing a text box changes its width and wrapping, not its font size.</p>
+          </div>
         </div>
 
         <!-- Inserts & Watermarks -->
@@ -908,6 +913,9 @@
           if (window.innerWidth < 640) DrawerController.closeRight();
         }));
         ['prop-color','prop-size','prop-opacity'].forEach(id => document.getElementById(id).addEventListener('input', () => this.updateProps()));
+        const fontSizeInput = document.getElementById('prop-font-size');
+        fontSizeInput.addEventListener('change', () => this.updateTextFontSize());
+        fontSizeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.updateTextFontSize(); fontSizeInput.blur(); } });
         document.getElementById('btn-delete-selected').addEventListener('click', () => this.deleteSelected());
         window.addEventListener('keydown', (e) => { if ((e.key==='Delete'||e.key==='Backspace') && !['INPUT','TEXTAREA'].includes(e.target.tagName)) this.deleteSelected(); });
         document.getElementById('pdf-image-upload').addEventListener('change', (e) => { if (e.target.files[0]) this.insertImage(e.target.files[0]); e.target.value=''; });
@@ -1043,7 +1051,11 @@
         else if (tool === 'textbox') {
           fc.on('mouse:down', o => {
             if (o.target && (o.target.type === 'textbox' || o.target.type === 'i-text')) return;
-            const tb = new fabric.Textbox('Text', { left: fc.getPointer(o.e).x, top: fc.getPointer(o.e).y, width: 150, fontSize: Math.max(16, size*2), fill: color, opacity: op, fontFamily: 'sans-serif' });
+            const fontSizeInput = document.getElementById('prop-font-size');
+            const requestedFontSize = Number(fontSizeInput.value);
+            const fontSize = Math.min(30, Math.max(2, Number.isFinite(requestedFontSize) ? Math.round(requestedFontSize) : 12));
+            fontSizeInput.value = String(fontSize);
+            const tb = new fabric.Textbox('Text', { left: fc.getPointer(o.e).x, top: fc.getPointer(o.e).y, width: 150, fontSize, fill: color, opacity: op, fontFamily: 'Arial', lockScalingY: true });
             fc.add(tb); fc.setActiveObject(tb); tb.enterEditing(); tb.selectAll(); fc.requestRenderAll();
           });
         }
@@ -1055,6 +1067,20 @@
         }
         fc.requestRenderAll();
       },
+      updateTextFontSize() {
+        const input = document.getElementById('prop-font-size');
+        const raw = Number(input.value);
+        const size = Math.min(30, Math.max(2, Number.isFinite(raw) ? Math.round(raw) : 12));
+        input.value = String(size);
+        let changed = false;
+        AppState.activePages.forEach(p => {
+          const fc = AppState.fabricInstances[p]; if (!fc) return;
+          const selected = fc.getActiveObjects().filter(obj => obj.type === 'textbox' || obj.type === 'i-text');
+          selected.forEach(obj => { obj.set({ fontSize: size }); obj.setCoords(); changed = true; });
+          if (selected.length) fc.requestRenderAll();
+        });
+        if (changed) HistoryManager.saveState();
+      },
       updateProps() {
         const c = document.getElementById('prop-color').value, s = parseInt(document.getElementById('prop-size').value), op = parseFloat(document.getElementById('prop-opacity').value);
         AppState.activePages.forEach(p => {
@@ -1062,7 +1088,7 @@
           if (fc.isDrawingMode && fc.freeDrawingBrush) { fc.freeDrawingBrush.color = c; fc.freeDrawingBrush.width = s; }
           const obj = fc.getActiveObject();
           if (obj) {
-            if (obj.type === 'textbox') obj.set({ fill: c, opacity: op, fontSize: Math.max(16, s*2) });
+            if (obj.type === 'textbox') obj.set({ fill: c, opacity: op });
             else if (obj.type === 'path' || obj.type === 'line') obj.set({ stroke: c, strokeWidth: s, opacity: op });
             else obj.set({ opacity: op });
             fc.requestRenderAll(); HistoryManager.saveState();
@@ -1507,6 +1533,14 @@
         fc.on('object:added', () => { if (!AppState.isApplyingHistory && !fc.isRendering) HistoryManager.saveState(); });
         fc.on('mouse:down', () => { AppState.currentPage = pageNum; document.getElementById('bottom-page-num').textContent = pageNum; });
         fc.on('object:modified', () => { if (!AppState.isApplyingHistory && !fc.isRendering) HistoryManager.saveState(); });
+        // Resize text by changing layout width only; never scale the glyphs.
+        fc.on('object:scaling', ev => {
+          const obj = ev && ev.target;
+          if (!obj || (obj.type !== 'textbox' && obj.type !== 'i-text')) return;
+          const nextWidth = Math.max(20, (Number(obj.width) || 20) * (Number(obj.scaleX) || 1));
+          obj.set({ width: nextWidth, scaleX: 1, scaleY: 1, lockScalingY: true });
+          obj.setCoords();
+        });
 
         // ---------------------------------------------------------------
         // WRITING + PEN UNDO/REDO (added feature) — extra listeners below.
