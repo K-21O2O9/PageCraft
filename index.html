@@ -101,6 +101,37 @@
     .drawer-overlay { transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     .drawer-content { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     
+
+    /* Responsive application shell: keep every header action reachable on narrow screens. */
+    #app-header { min-width: 0; }
+    #header-brand, #header-actions { min-width: 0; }
+    #header-actions > * { flex-shrink: 0; }
+    #viewport-container { min-width: 0; min-height: 0; overscroll-behavior: contain; }
+    #document-wrapper { max-width: none; }
+    @media (max-width: 640px) {
+      #app-header {
+        height: auto !important; min-height: calc(3.5rem + var(--safe-top));
+        padding-top: calc(.35rem + var(--safe-top)); padding-bottom: .4rem;
+        padding-left: max(.5rem, var(--safe-left)); padding-right: max(.5rem, var(--safe-right));
+        flex-wrap: wrap; align-content: center; row-gap: .35rem;
+      }
+      #header-brand { width: 100%; min-height: 2.35rem; }
+      #header-actions { width: 100%; justify-content: space-between; gap: .25rem !important; }
+      #header-quick-nav { padding-right: .35rem; gap: 0; }
+      #header-quick-nav button { width: 1.8rem; height: 1.8rem; }
+      #write-history-controls button { width: 1.65rem; height: 1.8rem; }
+      #btn-fullscreen, #btn-open-right-drawer { width: 2.1rem; height: 2.1rem; }
+      #viewport-container { padding-left: .5rem; padding-right: .5rem; }
+      #bottom-nav { padding-bottom: calc(.4rem + var(--safe-bottom)); }
+      #text-action-menu { max-width: calc(100vw - 16px); }
+    }
+    @media (max-width: 360px) {
+      #header-actions { gap: .15rem !important; }
+      #zoom-percentage { min-width: 2rem; padding-left: 0; padding-right: 0; }
+      #header-quick-nav button { width: 1.55rem; }
+      #write-history-controls button { width: 1.45rem; }
+    }
+
     #text-action-menu { position:fixed; z-index:100; display:none; min-width:190px; padding:6px; border:1px solid rgba(225,29,72,.45); border-radius:12px; background:#111014; box-shadow:0 12px 36px rgba(0,0,0,.55); }
     #text-action-menu button { display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; color:#f5f5f5; font-size:13px; }
     #text-action-menu button:active, #text-action-menu button:hover { background:rgba(225,29,72,.2); }
@@ -117,9 +148,9 @@
 <body class="h-full flex flex-col font-sans overflow-hidden select-none bg-black text-neutral-100">
 
   <!-- ================= TOP HEADER ================= -->
-  <header class="h-14 sm:h-16 glass-panel border-b border-rose-950/60 shrink-0 z-30 px-3 sm:px-5 flex items-center justify-between gap-2">
+  <header id="app-header" class="h-14 sm:h-16 glass-panel border-b border-rose-950/60 shrink-0 z-30 px-3 sm:px-5 flex items-center justify-between gap-2">
     
-    <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+    <div id="header-brand" class="flex items-center space-x-2 sm:space-x-3 shrink-0">
       <button id="btn-open-left-drawer" title="Menu" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 active:scale-95 border border-rose-900/40 text-rose-300 flex items-center justify-center transition shadow-sm hover:border-rose-600/60">
         <i class="fa-solid fa-bars text-sm sm:text-base"></i>
       </button>
@@ -135,9 +166,9 @@
       </div>
     </div>
 
-    <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+    <div id="header-actions" class="flex items-center space-x-2 sm:space-x-3 shrink-0">
       <!-- Quick Nav & Undo -->
-      <div class="hidden sm:flex items-center space-x-1 border-r border-rose-950/80 pr-3">
+      <div id="header-quick-nav" class="flex items-center space-x-1 border-r border-rose-950/80 pr-2 sm:pr-3">
         <button id="btn-undo" title="Undo (Ctrl+Z)" class="w-8 h-8 rounded-lg hover:bg-neutral-800 text-neutral-300 hover:text-rose-300 disabled:opacity-30 flex items-center justify-center transition"><i class="fa-solid fa-rotate-left text-xs"></i></button>
         <button id="btn-redo" title="Redo (Ctrl+Y)" class="w-8 h-8 rounded-lg hover:bg-neutral-800 text-neutral-300 hover:text-rose-300 disabled:opacity-30 flex items-center justify-center transition"><i class="fa-solid fa-rotate-right text-xs"></i></button>
       </div>
