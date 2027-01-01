@@ -101,6 +101,10 @@
     .drawer-overlay { transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     .drawer-content { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     
+    #text-action-menu { position:fixed; z-index:100; display:none; min-width:190px; padding:6px; border:1px solid rgba(225,29,72,.45); border-radius:12px; background:#111014; box-shadow:0 12px 36px rgba(0,0,0,.55); }
+    #text-action-menu button { display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; color:#f5f5f5; font-size:13px; }
+    #text-action-menu button:active, #text-action-menu button:hover { background:rgba(225,29,72,.2); }
+    body.app-fallback-fullscreen { position:fixed; inset:0; width:100%; height:100dvh; z-index:9999; }
     .checkerboard-bg {
       background-color: #1a1a1a;
       background-image: linear-gradient(45deg, #2a2a2a 25%, transparent 25%, transparent 75%, #2a2a2a 75%, #2a2a2a), 
@@ -175,11 +179,16 @@
         </button>
       </div>
 
+      <button id="btn-fullscreen" title="Enter full screen" aria-label="Enter full screen" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 border border-rose-900/40 text-rose-300 flex items-center justify-center transition"><i id="fullscreen-icon" class="fa-solid fa-expand text-sm"></i></button>
       <button id="btn-open-right-drawer" title="Tools" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-r from-rose-900/40 to-neutral-900/90 hover:bg-neutral-800 active:scale-95 border border-rose-600/40 text-rose-300 flex items-center justify-center transition shadow-sm hover:border-rose-500/60">
         <i class="fa-solid fa-pen-ruler text-sm sm:text-base"></i>
       </button>
     </div>
   </header>
+
+  <div id="text-action-menu" role="menu" aria-label="Text actions">
+    <button type="button" data-action="copy">Copy</button><button type="button" data-action="cut">Cut</button><button type="button" data-action="paste">Paste</button><button type="button" data-action="font">Change font size</button>
+  </div>
 
   <!-- ================= LEFT HAMBURGER DRAWER (Doc & Modules) ================= -->
   <div id="left-drawer-container" class="fixed inset-0 z-50 pointer-events-none">
@@ -913,12 +922,53 @@
           if (window.innerWidth < 640) DrawerController.closeRight();
         }));
         ['prop-color','prop-size','prop-opacity'].forEach(id => document.getElementById(id).addEventListener('input', () => this.updateProps()));
+        this.initTextActions();
         const fontSizeInput = document.getElementById('prop-font-size');
         fontSizeInput.addEventListener('change', () => this.updateTextFontSize());
         fontSizeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.updateTextFontSize(); fontSizeInput.blur(); } });
         document.getElementById('btn-delete-selected').addEventListener('click', () => this.deleteSelected());
         window.addEventListener('keydown', (e) => { if ((e.key==='Delete'||e.key==='Backspace') && !['INPUT','TEXTAREA'].includes(e.target.tagName)) this.deleteSelected(); });
         document.getElementById('pdf-image-upload').addEventListener('change', (e) => { if (e.target.files[0]) this.insertImage(e.target.files[0]); e.target.value=''; });
+      },
+      initTextActions() {
+        const menu = document.getElementById('text-action-menu');
+        const hide = () => { menu.style.display = 'none'; };
+        document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) hide(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+        document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+            else document.body.classList.toggle('app-fallback-fullscreen');
+          } catch (_) { document.body.classList.toggle('app-fallback-fullscreen'); }
+          this.syncFullscreenButton();
+        });
+        document.addEventListener('fullscreenchange', () => this.syncFullscreenButton());
+        const self = this;
+        menu.addEventListener('click', async e => {
+          const action = e.target.closest('button')?.dataset.action;
+          if (!action) return;
+          const fc = AppState.fabricInstances[AppState.currentPage], obj = fc?.getActiveObject();
+          if (!fc || !obj || !['textbox','i-text'].includes(obj.type)) { hide(); return; }
+          if (action === 'copy' || action === 'cut') {
+            const value = obj.text || '';
+            try { await navigator.clipboard.writeText(value); }
+            catch (_) { const area=document.createElement('textarea'); area.value=value; document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove(); }
+            if (action === 'cut') { fc.remove(obj); fc.discardActiveObject(); fc.requestRenderAll(); HistoryManager.saveState(); }
+          } else if (action === 'paste') {
+            try { const value=await navigator.clipboard.readText(); if(value) { obj.text += value; obj.setCoords(); fc.requestRenderAll(); HistoryManager.saveState(); } }
+            catch (_) { window.alert('Clipboard read is blocked by this browser. Enter text while editing the box and use your device paste command.'); }
+          } else if (action === 'font') {
+            const answer=window.prompt('Choose text font size (2–30 pt):',String(obj.fontSize||12));
+            if(answer!==null) { const n=Number(answer); if(Number.isFinite(n)&&n>=2&&n<=30) { obj.set({fontSize:Math.round(n)}); obj.setCoords(); fc.requestRenderAll(); document.getElementById('prop-font-size').value=String(Math.round(n)); HistoryManager.saveState(); } else window.alert('Enter a font size from 2 to 30 pt.'); }
+          }
+          hide();
+        });
+      },
+      syncFullscreenButton() {
+        const active=!!document.fullscreenElement||document.body.classList.contains('app-fallback-fullscreen');
+        const button=document.getElementById('btn-fullscreen');
+        if(button) { button.title=active?'Exit full screen':'Enter full screen'; button.setAttribute('aria-label',button.title); document.getElementById('fullscreen-icon').className=active?'fa-solid fa-compress text-sm':'fa-solid fa-expand text-sm'; }
       },
       setActiveTool(tool) {
         AppState.activeTool = tool;
@@ -1052,8 +1102,12 @@
           fc.on('mouse:down', o => {
             if (o.target && (o.target.type === 'textbox' || o.target.type === 'i-text')) return;
             const fontSizeInput = document.getElementById('prop-font-size');
-            const requestedFontSize = Number(fontSizeInput.value);
-            const fontSize = Math.min(30, Math.max(2, Number.isFinite(requestedFontSize) ? Math.round(requestedFontSize) : 12));
+            const rememberedSize = Math.min(30, Math.max(2, Math.round(Number(fontSizeInput.value) || 12)));
+            const answer = window.prompt('Choose text font size (2–30 pt):', String(rememberedSize));
+            if (answer === null) return;
+            const requestedFontSize = Number(answer);
+            if (!Number.isFinite(requestedFontSize) || requestedFontSize < 2 || requestedFontSize > 30) { window.alert('Enter a font size from 2 to 30 pt.'); return; }
+            const fontSize = Math.round(requestedFontSize);
             fontSizeInput.value = String(fontSize);
             const tb = new fabric.Textbox('Text', { left: fc.getPointer(o.e).x, top: fc.getPointer(o.e).y, width: 150, fontSize, fill: color, opacity: op, fontFamily: 'Arial', lockScalingY: true });
             fc.add(tb); fc.setActiveObject(tb); tb.enterEditing(); tb.selectAll(); fc.requestRenderAll();
@@ -1532,11 +1586,19 @@
           const active = fc.getActiveObjects();
           document.getElementById('btn-delete-selected').classList.toggle('hidden', !active.length);
           const textObject = active.find(obj => obj.type === 'textbox' || obj.type === 'i-text');
-          if (textObject) document.getElementById('prop-font-size').value = String(Math.min(30, Math.max(2, Math.round(Number(textObject.fontSize) || 12))));
+          if (textObject) {
+            document.getElementById('prop-font-size').value=String(Math.min(30,Math.max(2,Math.round(Number(textObject.fontSize)||12))));
+            const menu=document.getElementById('text-action-menu'); menu.style.display='block'; menu.style.left='12px'; menu.style.top=Math.max(70,window.innerHeight-220)+'px';
+          } else document.getElementById('text-action-menu').style.display='none';
         };
         fc.on('selection:created', toggleDel); fc.on('selection:updated', toggleDel); fc.on('selection:cleared', toggleDel);
         fc.on('object:added', () => { if (!AppState.isApplyingHistory && !fc.isRendering) HistoryManager.saveState(); });
         fc.on('mouse:down', () => { AppState.currentPage = pageNum; document.getElementById('bottom-page-num').textContent = pageNum; });
+        fc.upperCanvasEl.addEventListener('contextmenu', e => {
+          const obj=fc.getActiveObject(); if(!obj||!['textbox','i-text'].includes(obj.type)) return;
+          e.preventDefault(); const menu=document.getElementById('text-action-menu');
+          menu.style.left=Math.max(8,Math.min(e.clientX,window.innerWidth-205))+'px'; menu.style.top=Math.max(8,Math.min(e.clientY,window.innerHeight-210))+'px'; menu.style.display='block';
+        });
         fc.on('object:modified', () => { if (!AppState.isApplyingHistory && !fc.isRendering) HistoryManager.saveState(); });
         // Resize text by changing layout width only; never scale the glyphs.
         fc.on('object:scaling', ev => {
